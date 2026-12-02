@@ -43,6 +43,8 @@ class JobApplication(Base):
         Text,nullable=True)
     job_description:Mapped[str | None] = mapped_column(
         Text,nullable=True)
+    recruiter_name:Mapped[str | None] = mapped_column(
+        Text, nullable=True)
     
     status_history:Mapped[list["JobApplicationStatusHistory"]] = relationship(
         back_populates="application",
