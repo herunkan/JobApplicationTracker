@@ -57,3 +57,42 @@ CREATE TABLE application_status_history(
     application_id BIGINT NOT NULL,
     CONSTRAINT fk_application FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
 );
+
+WITH cte AS (SELECT company,
+                    role,
+                    a.apply_date AS apply_date,
+                    h.changed_at AS interview_changed_at
+             FROM applications a
+                      JOIN application_status_history h on a.id = h.application_id
+             WHERE h.status = 'Interview')
+
+SELECT
+    company,
+    avg(interview_changed_at::date - apply_date)
+FROM cte
+GROUP BY company
+
+
+WITH cte AS (
+    SELECT
+        application_id,
+        min(changed_at) AS first_interview_at
+    FROM application_status_history WHERE status = 'Interview'
+    GROUP BY application_id
+)
+WITH cte2 AS (
+SELECT
+    company,
+    role,
+    applications.apply_date,
+    cte.first_interview_at,
+    first_interview_at::date - apply_date AS days_to_first_interview
+    FROM applications JOIN cte on applications.id = cte.application_id
+)
+SELECT
+    company,
+    avg(days_to_first_interview)
+FROM cte2
+GROUP BY company
+
+SELECT * FROM alembic_version;
