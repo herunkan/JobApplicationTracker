@@ -211,4 +211,4 @@ def test_delete_application_cascades_history(test_application):
         f"/applications/{test_application["id"]}/history"
     )
     
-    assert get_history_response == 404
+    assert get_history_response.status_code == 404
