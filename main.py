@@ -6,7 +6,7 @@ from models import JobApplication, JobApplicationStatusHistory
 from database import get_db
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
-
+from services import get_application_by_id, add_status_history
 
 app = FastAPI()
 
@@ -107,13 +107,7 @@ def get_application_aggregation(db: Session = Depends(get_db), days: int = Query
         
 @app.get("/applications/{application_id}", response_model=ApplicationResponse)
 def get_specific_application(application_id:int, db: Session = Depends(get_db)):
-    result = db.execute(
-        select(JobApplication).where(
-            JobApplication.id == application_id
-        )
-    )
-    
-    job = result.scalar_one_or_none()
+    job = get_application_by_id(application_id, db)
     
     
     if job is None:
@@ -164,12 +158,12 @@ def post_applications(application:ApplicationCreate, db: Session = Depends(get_d
     db.add(new_job)
     db.flush()
     
-    history_data = {
-        "status": application.status,
-        "application_id": new_job.id
-    }
-    history = JobApplicationStatusHistory(**history_data)
-    db.add(history)    
+    add_status_history(
+        db, 
+        application_id=new_job.id, 
+        status=application.status
+    )
+    
     db.commit()
     db.refresh(new_job)
     
@@ -178,13 +172,7 @@ def post_applications(application:ApplicationCreate, db: Session = Depends(get_d
 
 @app.delete("/applications/{application_id}")
 def delete_application(application_id:int, db: Session = Depends(get_db)):
-    result = db.execute(
-        select(JobApplication).where(
-            JobApplication.id == application_id
-        )
-    )
-    
-    job = result.scalar_one_or_none()
+    job = get_application_by_id(application_id, db)
       
     if job is None:
         raise HTTPException(
@@ -200,13 +188,7 @@ def delete_application(application_id:int, db: Session = Depends(get_db)):
 
 @app.put("/applications/{application_id}", response_model=ApplicationResponse)
 def put_application(application_id:int, application:ApplicationCreate, db: Session = Depends(get_db)):
-    result = db.execute(
-        select(JobApplication).where(
-            JobApplication.id == application_id
-        )
-    )
-    
-    job_application = result.scalar_one_or_none()
+    job_application = get_application_by_id(db, application_id=application_id)
     if job_application is None:
         raise HTTPException(
             status_code=404,
@@ -223,11 +205,11 @@ def put_application(application_id:int, application:ApplicationCreate, db: Sessi
     }
     
     if application.status != job_application.status:
-        history = JobApplicationStatusHistory(
-                application_id = job_application.id,
-                status = application.status 
-            )
-        db.add(history)
+        add_status_history(
+            db,
+            application_id=application_id,
+            status=application.status
+        )
         
     
     for key, value in update_data.items():
@@ -250,14 +232,8 @@ def put_application(application_id:int, application:ApplicationCreate, db: Sessi
     return job_application
 
 @app.patch("/applications/{application_id}", response_model=ApplicationResponse)
-def patch_application(application_id: int, application:ApplicationUpdate, db: Session = Depends(get_db)):
-    result = db.execute(
-        select(JobApplication).where(
-            JobApplication.id == application_id
-        )
-    )
-    
-    job_application = result.scalar_one_or_none()
+def patch_application(application_id: int, application:ApplicationUpdate, db: Session = Depends(get_db)):  
+    job_application = get_application_by_id(db, application_id=application_id)
     if job_application is None:
         raise HTTPException(
             status_code=404,
@@ -279,11 +255,7 @@ def patch_application(application_id: int, application:ApplicationUpdate, db: Se
             value = str(value)
             
         if field == "status" and value != job_application.status:
-            history = JobApplicationStatusHistory(
-                application_id = job_application.id,
-                status = value 
-            )
-            db.add(history)
+            add_status_history(db, application_id=application_id, status=value)
                 
         setattr(job_application, field, value)
     
