@@ -56,3 +56,7 @@ class HistoryResponse(BaseModel):
     id:int
     status:ApplicationStatus
     changed_at:datetime.datetime
+    
+class ApplicationDetailResponse(ApplicationResponse):
+    status_history: list[HistoryResponse]
+    days_since_applied: int|None

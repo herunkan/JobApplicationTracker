@@ -212,3 +212,29 @@ def test_delete_application_cascades_history(test_application):
     )
     
     assert get_history_response.status_code == 404
+    
+def test_get_specific_application_detail(test_application):
+    application_id = test_application["id"]
+    
+    response = client.get(
+        f"/applications/{application_id}/detail"
+    )
+    
+    assert response.status_code == 200
+    
+    data = response.json()
+    
+    assert data["id"] == application_id
+    assert "status_history" in data
+    assert "days_since_applied" in data
+    
+    assert len(data["status_history"]) == 1
+    assert data["status_history"][0]["status"] == "Applied"
+
+def test_get_specific_application_detail_not_found():
+    response = client.get(
+        "/applications/999999/detail"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Application not found"
