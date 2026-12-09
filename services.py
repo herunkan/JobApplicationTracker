@@ -15,7 +15,7 @@ def get_application_by_id(application_id:int, db: Session) -> JobApplication|Non
     
     return job
     
-def add_status_history(db:Session, application_id:int, status:ApplicationStatus) -> JobApplicationStatusHistory:
+def add_status_history(application_id:int, status:ApplicationStatus, db:Session) -> JobApplicationStatusHistory:
     history = JobApplicationStatusHistory(
         application_id = application_id,
         status = status
@@ -24,4 +24,16 @@ def add_status_history(db:Session, application_id:int, status:ApplicationStatus)
     db.add(history)
     
     return history
+
+def get_status_history(application_id:int, db: Session) -> list[JobApplicationStatusHistory]:
+    result = db.execute(
+        select(JobApplicationStatusHistory).where(
+            JobApplicationStatusHistory.application_id == application_id
+        ).order_by(
+            JobApplicationStatusHistory.changed_at
+            )
+    )
+
+    history = result.scalars().all()
     
+    return history

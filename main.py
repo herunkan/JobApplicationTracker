@@ -1,12 +1,13 @@
 import datetime
+import dbm
 from enums import ApplicationSortBy, ApplicationStatus, SortOrder
-from schemas import ApplicationCreate, ApplicationUpdate, ApplicationResponse, HistoryResponse
+from schemas import ApplicationCreate, ApplicationDetailResponse, ApplicationUpdate, ApplicationResponse, HistoryResponse
 from fastapi import FastAPI, HTTPException, Depends, Query
 from models import JobApplication, JobApplicationStatusHistory
 from database import get_db
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
-from services import get_application_by_id, add_status_history
+from services import get_application_by_id, add_status_history, get_status_history
 
 app = FastAPI()
 
@@ -137,6 +138,31 @@ def get_specific_application_history(application_id:int, db:Session = Depends(ge
         )
         
     return history
+
+@app.get("/applications/{application_id}/detail", response_model=ApplicationDetailResponse)
+def get_specific_application_detail(application_id:int, db:Session=Depends(get_db)):
+    job = get_application_by_id(application_id, db)
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Application not found"
+        )
+        
+    base_response = ApplicationResponse.model_validate(job)
+   
+    history = get_status_history(application_id, db)
+   
+    days_since_applied = None
+    if job.apply_date:
+        days_since_applied = (datetime.date.today() - job.apply_date).days
+    
+    result = ApplicationDetailResponse(
+        **base_response.model_dump(),
+        status_history=history,
+        days_since_applied=days_since_applied
+        ) 
+    
+    return result 
         
 @app.post("/applications", response_model=ApplicationResponse)
 def post_applications(application:ApplicationCreate, db: Session = Depends(get_db)):
@@ -159,9 +185,9 @@ def post_applications(application:ApplicationCreate, db: Session = Depends(get_d
     db.flush()
     
     add_status_history(
-        db, 
         application_id=new_job.id, 
-        status=application.status
+        status=application.status,
+        db=db
     )
     
     db.commit()
@@ -206,9 +232,9 @@ def put_application(application_id:int, application:ApplicationCreate, db: Sessi
     
     if application.status != job_application.status:
         add_status_history(
-            db,
             application_id=application_id,
-            status=application.status
+            status=application.status,
+            db=db
         )
         
     
@@ -233,7 +259,7 @@ def put_application(application_id:int, application:ApplicationCreate, db: Sessi
 
 @app.patch("/applications/{application_id}", response_model=ApplicationResponse)
 def patch_application(application_id: int, application:ApplicationUpdate, db: Session = Depends(get_db)):  
-    job_application = get_application_by_id(db, application_id=application_id)
+    job_application = get_application_by_id(application_id=application_id, db=db)
     if job_application is None:
         raise HTTPException(
             status_code=404,
@@ -255,7 +281,7 @@ def patch_application(application_id: int, application:ApplicationUpdate, db: Se
             value = str(value)
             
         if field == "status" and value != job_application.status:
-            add_status_history(db, application_id=application_id, status=value)
+            add_status_history(application_id=application_id, status=value, db=db)
                 
         setattr(job_application, field, value)
     
