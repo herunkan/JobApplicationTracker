@@ -214,7 +214,7 @@ def delete_application(application_id:int, db: Session = Depends(get_db)):
 
 @app.put("/applications/{application_id}", response_model=ApplicationResponse)
 def put_application(application_id:int, application:ApplicationCreate, db: Session = Depends(get_db)):
-    job_application = get_application_by_id(db, application_id=application_id)
+    job_application = get_application_by_id(application_id=application_id, db=db)
     if job_application is None:
         raise HTTPException(
             status_code=404,

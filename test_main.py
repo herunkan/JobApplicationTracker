@@ -238,3 +238,35 @@ def test_get_specific_application_detail_not_found():
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Application not found"
+    
+def test_put_application(test_application):
+    application_id = test_application["id"]
+    put_response = client.put(
+        f"/applications/{application_id}",
+        json={
+            "company": "Google",
+            "role": "SWE",
+            "status": "Interview",
+            "location": "SF",
+            "pay": "100K",
+            "job_description": ""
+        }
+    ) 
+    
+    assert put_response.status_code ==200
+    
+    put_data = put_response.json()
+    assert put_data["status"] == "Interview"
+    
+    history_response = client.get(
+        f"/applications/{application_id}/history"
+    )
+    
+    assert history_response.status_code == 200
+    
+    history_data = history_response.json()
+    
+    assert len(history_data) == 2
+    assert [d["status"] for d in history_data] == ["Applied", "Interview"]
+    
+    
